@@ -16,6 +16,24 @@ object Prefs {
 
     fun shownCount(c: Context): Int = sp(c).getInt("gosterilen", 0)
 
+    const val DIL_TR = "tr"
+    const val DIL_EN = "en"
+    const val DIL_IKISI = "ikisi"
+
+    /** Kartta Arapçanın altında gösterilecek dil: tr, en veya ikisi. */
+    fun language(c: Context): String = sp(c).getString("dil", DIL_TR) ?: DIL_TR
+
+    fun setLanguage(c: Context, value: String) {
+        sp(c).edit().putString("dil", value).apply()
+    }
+
+    /** Seçilen dile göre anlam metni (ikisi seçiliyse "Türkçe / English"). */
+    fun meaning(c: Context, w: Word): String = when (language(c)) {
+        DIL_EN -> w.ingilizce
+        DIL_IKISI -> "${w.turkce} / ${w.ingilizce}"
+        else -> w.turkce
+    }
+
     /** Sıradaki kelimenin listedeki indeksini döndürür ve sırayı ilerletir. */
     @Synchronized
     fun nextIndex(c: Context): Int {

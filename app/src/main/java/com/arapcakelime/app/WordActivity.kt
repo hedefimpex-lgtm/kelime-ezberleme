@@ -20,6 +20,7 @@ class WordActivity : Activity() {
     private lateinit var tvAr: TextView
     private lateinit var tvOk: TextView
     private lateinit var tvTr: TextView
+    private lateinit var tvEn: TextView
     private var current = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +52,15 @@ class WordActivity : Activity() {
         tvNo.text = "Kelime ${index + 1} / ${Words.list.size}"
         tvAr.text = w.arapca
         tvOk.text = w.okunus
-        tvTr.text = w.turkce
+        when (Prefs.language(this)) {
+            Prefs.DIL_EN -> { tvTr.text = w.ingilizce; tvEn.visibility = View.GONE }
+            Prefs.DIL_IKISI -> {
+                tvTr.text = w.turkce
+                tvEn.text = w.ingilizce
+                tvEn.visibility = View.VISIBLE
+            }
+            else -> { tvTr.text = w.turkce; tvEn.visibility = View.GONE }
+        }
     }
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
@@ -101,6 +110,13 @@ class WordActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
+        tvEn = TextView(this).apply {
+            setTextColor(Color.parseColor("#C9DED6"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+
         val mw = LinearLayout.LayoutParams.MATCH_PARENT
         val wc = LinearLayout.LayoutParams.WRAP_CONTENT
         center.addView(tvNo, LinearLayout.LayoutParams(mw, wc))
@@ -110,6 +126,7 @@ class WordActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL; topMargin = 22.dp(); bottomMargin = 22.dp()
         })
         center.addView(tvTr, LinearLayout.LayoutParams(mw, wc))
+        center.addView(tvEn, LinearLayout.LayoutParams(mw, wc).apply { topMargin = 8.dp() })
 
         root.addView(center, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER

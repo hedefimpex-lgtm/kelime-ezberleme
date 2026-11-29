@@ -11,12 +11,25 @@ android {
         applicationId = "com.arapcakelime.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    signingConfigs {
+        create("sabit") {
+            storeFile = file("kelime.keystore")
+            storePassword = "kelime123"
+            keyAlias = "kelime"
+            keyPassword = "kelime123"
+        }
     }
 
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("sabit") }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("sabit")
+        }
     }
 
     compileOptions {

@@ -27,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var stBattery: TextView
     private lateinit var btnToggle: TextView
     private lateinit var tvStatus: TextView
+    private lateinit var tvList: TextView
+    private val langButtons = mutableMapOf<String, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +58,14 @@ class MainActivity : Activity() {
         tvStatus.text = if (on)
             "Durum: AKTİF  •  Şimdiye kadar ${Prefs.shownCount(this)} kelime gösterildi"
         else "Durum: kapalı"
+
+        val lang = Prefs.language(this)
+        langButtons.forEach { (code, b) -> style(b, filled = code == lang) }
+        val sb = StringBuilder()
+        Words.list.forEachIndexed { i, w ->
+            sb.append("${i + 1}.  ${w.arapca}   (${w.okunus})  —  ${Prefs.meaning(this, w)}\n")
+        }
+        tvList.text = sb.toString()
     }
 
     private fun mark(ok: Boolean) = if (ok) "✅" else "⬜"
@@ -116,7 +126,21 @@ class MainActivity : Activity() {
             col.addView(v, LinearLayout.LayoutParams(mw, wc).apply { topMargin = top.dp() })
 
         add(text("Arapça Kelime", 28f, bold = true, color = "#0F3D2E"), 0)
-        add(text("Ekran kilidini her açtığında ortada Arapça (harekeli), altında Türkçe anlamıyla yeni bir kelime gelir. 100 kelimenin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
+        add(text("Ekran kilidini her açtığında ortada Arapça (harekeli), altında seçtiğin dildeki anlamıyla yeni bir kelime gelir. 100 kelimenin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
+
+        add(text("Gösterilecek dil", 20f, bold = true, color = "#0F3D2E"), 24)
+        val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(Prefs.DIL_TR to "Türkçe", Prefs.DIL_EN to "English", Prefs.DIL_IKISI to "İkisi").forEachIndexed { i, (code, label) ->
+            val b = button(label, filled = false) {
+                Prefs.setLanguage(this, code)
+                refresh()
+            }
+            langButtons[code] = b
+            langRow.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = 8.dp()
+            })
+        }
+        add(langRow, 8)
 
         add(text("Kurulum", 20f, bold = true, color = "#0F3D2E"), 24)
         stOverlay = text("", 16f); add(stOverlay)
@@ -133,11 +157,8 @@ class MainActivity : Activity() {
         }, 10)
 
         add(text("100 kelime", 20f, bold = true, color = "#0F3D2E"), 30)
-        val sb = StringBuilder()
-        Words.list.forEachIndexed { i, w ->
-            sb.append("${i + 1}.  ${w.arapca}   (${w.okunus})  —  ${w.turkce}\n")
-        }
-        add(text(sb.toString(), 17f).apply { setLineSpacing(8.dp().toFloat(), 1f) }, 8)
+        tvList = text("", 17f).apply { setLineSpacing(8.dp().toFloat(), 1f) }
+        add(tvList, 8)
 
         add(text("İpucu: Xiaomi, Huawei, Oppo gibi telefonlarda ayrıca uygulama ayarlarından \"Otomatik başlatma\" iznini açman gerekebilir; yoksa telefon servisi kapatabilir.", 13f, color = "#777777"), 16)
 
@@ -159,14 +180,18 @@ class MainActivity : Activity() {
             minHeight = 48.dp()
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (filled) Color.WHITE else Color.parseColor("#0F7B5A"))
-            background = GradientDrawable().apply {
-                cornerRadius = 24.dp().toFloat()
-                if (filled) setColor(Color.parseColor("#0F7B5A"))
-                else setStroke(2.dp(), Color.parseColor("#0F7B5A"))
-            }
+            style(this, filled)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
         }
+
+    private fun style(b: TextView, filled: Boolean) {
+        b.setTextColor(if (filled) Color.WHITE else Color.parseColor("#0F7B5A"))
+        b.background = GradientDrawable().apply {
+            cornerRadius = 24.dp().toFloat()
+            if (filled) setColor(Color.parseColor("#0F7B5A"))
+            else setStroke(2.dp(), Color.parseColor("#0F7B5A"))
+        }
+    }
 }

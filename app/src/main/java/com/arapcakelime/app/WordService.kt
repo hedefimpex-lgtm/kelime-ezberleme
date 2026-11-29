@@ -82,7 +82,7 @@ class WordService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val title = word?.let { "${it.arapca}  •  ${it.turkce}" } ?: "Arapça Kelime aktif"
+        val title = word?.let { "${it.arapca}  •  ${Prefs.meaning(this, it)}" } ?: "Arapça Kelime aktif"
         val text = word?.let { "Okunuşu: ${it.okunus}" } ?: "Kilit her açıldığında yeni bir kelime gelecek"
         val n: Notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kitap)
