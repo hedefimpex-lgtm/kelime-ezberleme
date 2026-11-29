@@ -30,6 +30,24 @@ object Prefs {
         sp(c).edit().putString("mod", value).apply()
     }
 
+    // ---------- Pratik ayarları ----------
+    fun practiceArabic(c: Context): Boolean = sp(c).getBoolean("pratik_ar", false)
+    fun setPracticeArabic(c: Context, v: Boolean) { sp(c).edit().putBoolean("pratik_ar", v).apply() }
+    fun practiceFemale(c: Context): Boolean = sp(c).getBoolean("pratik_kadin", true)
+    fun setPracticeFemale(c: Context, v: Boolean) { sp(c).edit().putBoolean("pratik_kadin", v).apply() }
+    fun showTranslation(c: Context): Boolean = sp(c).getBoolean("pratik_ceviri", true)
+    fun setShowTranslation(c: Context, v: Boolean) { sp(c).edit().putBoolean("pratik_ceviri", v).apply() }
+    fun slowSpeech(c: Context): Boolean = sp(c).getBoolean("pratik_yavas", false)
+    fun setSlowSpeech(c: Context, v: Boolean) { sp(c).edit().putBoolean("pratik_yavas", v).apply() }
+
+    /** Partnerin görünen adı (Türkçe harflerle) ve cümle içinde kullanılan adı. */
+    fun partnerName(arabic: Boolean, female: Boolean): Pair<String, String> = when {
+        !arabic && female -> "Emma" to "Emma"
+        !arabic -> "Adam" to "Adam"
+        female -> "Leyla" to "لَيْلَى"
+        else -> "Kerim" to "كَرِيمٌ"
+    }
+
     /** Words.all içindeki, seçili moda ait indeksler. */
     fun pool(c: Context): List<Int> {
         val ar = Words.arapca.size

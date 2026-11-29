@@ -11,4 +11,11 @@
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
+
+    <style name="PracticeTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/koyu</item>
+        <item name="android:statusBarColor">@color/koyu2</item>
+        <item name="android:navigationBarColor">@color/koyu</item>
+        <item name="android:colorAccent">@color/yesil</item>
+    </style>
 </resources>

@@ -135,6 +135,10 @@ class MainActivity : Activity() {
         add(text("Arapça Kelime", 28f, bold = true, color = "#0F3D2E"), 0)
         add(text("Ekran kilidini her açtığında ortada yeni bir kelime (Arapça harekeli veya İngilizce), altında okunuşu ve Türkçe anlamı gelir. Seçtiğin listedeki kelimelerin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
 
+        add(button("🎙️  Konuşma pratiği (sesli / yazılı)", filled = true) {
+            startActivity(Intent(this, PracticeActivity::class.java))
+        }, 18)
+
         add(text("Hangi dilin kelimeleri gelsin?", 20f, bold = true, color = "#0F3D2E"), 24)
         val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(Prefs.MOD_AR to "Arapça", Prefs.MOD_EN to "İngilizce", Prefs.MOD_IKISI to "İkisi").forEachIndexed { i, (code, label) ->

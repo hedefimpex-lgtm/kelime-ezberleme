@@ -7,6 +7,16 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -31,6 +41,17 @@
             android:launchMode="singleTask"
             android:taskAffinity="com.arapcakelime.app.kart"
             android:theme="@style/WordTheme" />
+
+        <activity
+            android:name=".PracticeActivity"
+            android:exported="false"
+            android:theme="@style/PracticeTheme" />
+
+        <activity
+            android:name=".ChatActivity"
+            android:exported="false"
+            android:theme="@style/PracticeTheme"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".WordService"

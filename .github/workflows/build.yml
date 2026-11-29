@@ -18,6 +18,27 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: sherpa-onnx ve Piper ses modellerini indir
+        run: |
+          set -e
+          mkdir -p app/libs app/src/main/assets/voices
+          curl -fL --retry 3 -o app/libs/sherpa-onnx.aar \
+            https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.11.4.aar
+          dl() {
+            curl -fL --retry 3 -o /tmp/$1.tar.bz2 \
+              https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-$1.tar.bz2
+            tar xjf /tmp/$1.tar.bz2 -C /tmp
+            d=/tmp/vits-piper-$1
+            ls -la $d
+            mkdir -p app/src/main/assets/voices/$2
+            cp "$(ls $d/*.onnx | head -1)" app/src/main/assets/voices/$2/model.onnx
+            cp $d/tokens.txt app/src/main/assets/voices/$2/tokens.txt
+            if [ ! -d app/src/main/assets/espeak-ng-data ]; then cp -r $d/espeak-ng-data app/src/main/assets/; fi
+          }
+          dl en_US-lessac-medium en_female
+          dl en_US-ryan-medium en_male
+          dl ar_JO-kareem-medium ar_male
+          du -sh app/libs/* app/src/main/assets/voices/* app/src/main/assets/espeak-ng-data
       - name: APK derle
         run: |
           chmod +x gradlew && ./gradlew assembleDebug --stacktrace
@@ -35,7 +56,10 @@ jobs:
             --notes "ArapcaKelime.apk dosyasını telefona indirip kur." --latest
       - name: APK dalına yaz
         run: |
-          mkdir out && cp ArapcaKelime.apk out/ && cd out
+          mkdir out && cd out
+          # GitHub 100 MB dosya sınırı: APK parçalara bölünür
+          split -b 90m ../ArapcaKelime.apk ArapcaKelime.apk.part_
+          ls -la
           git init -q -b apk && git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK ${{ github.run_number }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

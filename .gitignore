@@ -3,3 +3,6 @@ build/
 local.properties
 .idea/
 *.iml
+app/libs/*.aar
+app/src/main/assets/voices/
+app/src/main/assets/espeak-ng-data/

@@ -11,8 +11,9 @@ android {
         applicationId = "com.arapcakelime.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "2.0"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -37,4 +38,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    // sherpa-onnx (Piper sesleri için cihaz içi TTS). Dosya CI'da indirilir: app/libs/sherpa-onnx.aar
+    implementation(files("libs/sherpa-onnx.aar"))
 }
