@@ -1,6 +1,6 @@
 # Arapça Kelime
 
-Ekran kilidi her açıldığında, ortada yeni bir kelime (100 Arapça harekeli veya 100 İngilizce), altında Türkçe anlamı gösteren Android uygulaması. Uygulamadan dil seçilir: Arapça, İngilizce veya ikisi karışık.
+Ekran kilidi her açıldığında, ortada yeni bir kelime (500 Arapça harekeli veya 500 İngilizce), altında Türkçe anlamı gösteren Android uygulaması. Uygulamadan dil seçilir: Arapça, İngilizce veya ikisi karışık.
 
 ## APK
 GitHub'a gönderildiğinde **Actions → APK Derle** iş akışı `app-debug.apk` üretir (Artifacts bölümünden indirilir).
