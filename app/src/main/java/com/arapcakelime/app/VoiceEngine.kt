@@ -156,7 +156,9 @@ object VoiceEngine {
         exec.execute {
             try {
                 val tts = loadPiper(app, key)
-                val audio = tts.generate(text = text, sid = 0, speed = speed)
+                // Ryan doğal olarak hızlı konuşur; öğrenenler için biraz yavaşlatılır
+                val base = if (key == EN_MALE) 0.82f else 1.0f
+                val audio = tts.generate(text = text, sid = 0, speed = speed * base)
                 if (my != token) return@execute
                 val samples = audio.samples
                 if (samples.isEmpty()) { main.post { if (my == token) onDone() }; return@execute }
