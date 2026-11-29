@@ -29,11 +29,14 @@ class PracticeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(d(20), d(28), d(20), d(28))
         }
-        setContentView(ScrollView(this).apply {
+        val sv = ScrollView(this).apply {
             background = Ui.bg()
             isFillViewport = true
+            clipToPadding = false
             addView(col)
-        })
+        }
+        setContentView(sv)
+        Ui.applyInsets(sv)
         render()
     }
 

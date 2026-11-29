@@ -359,6 +359,7 @@ class ChatActivity : Activity() {
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
+        Ui.applyInsets(root)
     }
 
     /** Üstteki karşılama: büyük avatar + "Merhaba! Ben ..." */

@@ -383,6 +383,7 @@ class DictionaryActivity : Activity() {
         root.addView(ScrollView(this).apply { addView(results) }, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(root)
+        Ui.applyInsets(root)
         selectDir(dir)
     }
 

@@ -5,6 +5,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.WindowInsets
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -139,5 +141,25 @@ object Ui {
     fun icon(c: Context, res: Int, tint: String = TEXT) = ImageView(c).apply {
         setImageResource(res)
         imageTintList = ColorStateList.valueOf(Color.parseColor(tint))
+    }
+
+    /**
+     * Android 15+ uygulamayı kenardan kenara çizer: sistem çubukları (saat, gezinme tuşları)
+     * ve klavye kadar iç boşluk ekler ki içerik altlarında kalmasın.
+     */
+    fun applyInsets(v: View) {
+        v.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val s = insets.getInsets(WindowInsets.Type.systemBars())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                view.setPadding(s.left, s.top, s.right, maxOf(s.bottom, ime.bottom))
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+        v.requestApplyInsets()
     }
 }

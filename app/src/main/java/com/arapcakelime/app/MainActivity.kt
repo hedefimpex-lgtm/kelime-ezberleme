@@ -52,6 +52,7 @@ class MainActivity : Activity() {
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         root.addView(bottomNav(), FrameLayout.LayoutParams(-1, d(96), Gravity.BOTTOM))
         setContentView(root)
+        Ui.applyInsets(root)
     }
 
     override fun onResume() {
@@ -137,7 +138,7 @@ class MainActivity : Activity() {
 
     private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(d(20), d(28), d(20), d(120))
+        setPadding(d(20), d(16), d(20), d(120))
     }
 
     private fun LinearLayout.add(v: View, top: Int = 12, w: Int = -1, h: Int = -2) {
@@ -180,35 +181,8 @@ class MainActivity : Activity() {
         top.addView(bellBox, LinearLayout.LayoutParams(d(46), d(46)).apply { marginStart = d(10) })
         col.add(top, 0)
 
-        // Alt yazı + avatar
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row2.addView(Ui.text(this, "Her kilit açılışında yeni bir kelime öğren ve hedefine ulaş.", 16f, Ui.SUB).apply {
-            setLineSpacing(d(2).toFloat(), 1f)
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = d(12) })
-        val av = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#8FB4FF"), Color.parseColor("#B79CFF"))).apply { shape = GradientDrawable.OVAL }
-            elevation = d(4).toFloat()
-            setPadding(d(4), d(4), d(4), d(4))
-        }
-        av.addView(ImageView(this).apply {
-            setImageResource(userAvatar()); scaleType = ImageView.ScaleType.CENTER_CROP; Ui.clipCircle(this)
-        }, FrameLayout.LayoutParams(-1, -1))
-        row2.addView(av, LinearLayout.LayoutParams(d(108), d(108)))
-        col.add(row2, 8)
-
-        // İstatistik kartları
-        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        stats.addView(statCard(R.drawable.ic_chart, "#B07CF5", "#8B6CF0", "${Prefs.shownCount(this)}", "Gösterilen kelime"),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        stats.addView(statCard(R.drawable.ic_clock, "#6FA3FF", "#4E7DF5", "${Prefs.todayCount(this)}", "Bugün"),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = d(10) })
-        stats.addView(statCard(R.drawable.ic_fire, "#FF9A8B", "#F2675C", "${Prefs.streak(this)}", "Gün serisi"),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = d(10) })
-        col.add(stats, 18)
-
         // Bugünün hedefi
-        col.add(goalCard(), 18)
+        col.add(goalCard(), 22)
 
         // Kurulum uyarısı
         if (missingCount() > 0 || !Prefs.isEnabled(this)) {
@@ -237,18 +211,6 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WordActivity::class.java))
         }, 10)
         return col
-    }
-
-    private fun statCard(icon: Int, c1: String, c2: String, value: String, label: String): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(d(14), d(16), d(12), d(16))
-        }
-        Ui.card(this, card, 22)
-        card.addView(Ui.badge(this, icon, c1, c2, 40), LinearLayout.LayoutParams(d(40), d(40)))
-        card.addView(Ui.text(this, value, 26f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(12) })
-        card.addView(Ui.text(this, label, 13f, Ui.SUB).apply { maxLines = 2 })
-        return card
     }
 
     private fun goalCard(): View {
