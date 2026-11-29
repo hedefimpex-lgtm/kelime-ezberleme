@@ -154,9 +154,14 @@ class ChatActivity : Activity() {
     private fun speak(text: String) {
         if (!voiceReady) return
         stopListening()
+        setStatus("ses hazırlanıyor…")
         VoiceEngine.speak(this, voiceKey, text, speed(),
             onStart = { setSpeaking(true) },
-            onDone = { setSpeaking(false) })
+            onDone = { setSpeaking(false) },
+            onError = { err ->
+                addSystem("⚠️ Ses çalınamadı: $err")
+                Toast.makeText(this, "Ses hatası: $err", Toast.LENGTH_LONG).show()
+            })
     }
 
     private fun setSpeaking(on: Boolean) {

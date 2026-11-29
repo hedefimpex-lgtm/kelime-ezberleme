@@ -11,8 +11,8 @@ android {
         applicationId = "com.arapcakelime.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.1"
+        versionCode = 10
+        versionName = "2.2"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -31,6 +31,10 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("sabit")
         }
+    }
+
+    androidResources {
+        noCompress += listOf("onnx", "bin")
     }
 
     compileOptions {

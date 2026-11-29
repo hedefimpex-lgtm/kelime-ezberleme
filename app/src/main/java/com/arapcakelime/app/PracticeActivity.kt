@@ -18,6 +18,11 @@ class PracticeActivity : Activity() {
     private lateinit var col: LinearLayout
     private fun d(v: Int) = Ui.dp(this, v)
 
+    override fun onPause() {
+        super.onPause()
+        VoiceEngine.stop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         col = LinearLayout(this).apply {
@@ -70,6 +75,15 @@ class PracticeActivity : Activity() {
                 else "Uyarı: Kokoro ses modeli bu sürümde bulunamadı."
             add(Ui.text(this, note, 13f, "#B3FFFFFF"), 10)
         }
+
+        val testResult = Ui.text(this, "", 13f, Ui.LIGHT_GREEN)
+        add(Ui.pill(this, "🔊 Sesi test et", false) {
+            testResult.text = ""
+            VoiceEngine.test(this, VoiceEngine.voiceKey(arabic, female)) { line ->
+                testResult.text = if (testResult.text.isEmpty()) line else "${testResult.text}\n$line"
+            }
+        }, 10)
+        add(testResult, 6)
 
         add(Ui.text(this, "Senaryolar", 18f, bold = true), 26)
         val list = if (arabic) Dialogs.arabic else Dialogs.english

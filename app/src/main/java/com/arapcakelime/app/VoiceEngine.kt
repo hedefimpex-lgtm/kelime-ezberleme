@@ -34,6 +34,7 @@ object VoiceEngine {
     private const val SID_BELLA = 1
     private const val SID_MICHAEL = 6
     private const val ESPEAK_VERSION = "2"
+    private const val MODEL_VERSION = "1"
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -81,12 +82,23 @@ object VoiceEngine {
         kokoro?.let { return it }
         if (!hasKokoro(ctx)) throw IllegalStateException("Kokoro modeli APK içinde yok")
         val dataDir = ensureEspeak(ctx)
+        val dir = File(ctx.noBackupFilesDir, "kokoro")
+        val marker = File(dir, ".tamam.v$MODEL_VERSION")
+        if (!marker.exists()) {
+            dir.deleteRecursively(); dir.mkdirs()
+            for (f in listOf("model.onnx", "voices.bin", "tokens.txt")) {
+                ctx.assets.open("voices/kokoro/$f").use { input ->
+                    File(dir, f).outputStream().use { input.copyTo(it, 1 shl 16) }
+                }
+            }
+            marker.writeText("ok")
+        }
         val cfg = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
                 kokoro = OfflineTtsKokoroModelConfig(
-                    model = "voices/kokoro/model.onnx",
-                    voices = "voices/kokoro/voices.bin",
-                    tokens = "voices/kokoro/tokens.txt",
+                    model = File(dir, "model.onnx").absolutePath,
+                    voices = File(dir, "voices.bin").absolutePath,
+                    tokens = File(dir, "tokens.txt").absolutePath,
                     dataDir = dataDir
                 ),
                 numThreads = 2,
@@ -94,7 +106,7 @@ object VoiceEngine {
                 provider = "cpu"
             )
         )
-        return OfflineTts(assetManager = ctx.assets, config = cfg).also { kokoro = it }
+        return OfflineTts(assetManager = null, config = cfg).also { kokoro = it }
     }
 
     /** espeak-ng-data klasörünü assets'ten dosya sistemine bir kez kopyalar (telaffuz verisi). */
@@ -125,7 +137,7 @@ object VoiceEngine {
     private fun initSystemTts(ctx: Context, done: (Boolean) -> Unit) {
         if (sysReady && sysHasArabic) { done(true); return }
         sysTts?.shutdown()
-        sysTts = TextToSpeech(ctx) { status ->
+        val listener = TextToSpeech.OnInitListener { status ->
             val t = sysTts
             if (status == TextToSpeech.SUCCESS && t != null) {
                 val r = t.setLanguage(Locale("ar"))
@@ -135,6 +147,9 @@ object VoiceEngine {
             sysReady = true
             main.post { done(sysHasArabic) }
         }
+        val google = "com.google.android.tts"
+        val hasGoogle = try { ctx.packageManager.getPackageInfo(google, 0); true } catch (e: Exception) { false }
+        sysTts = if (hasGoogle) TextToSpeech(ctx, listener, google) else TextToSpeech(ctx, listener)
     }
 
     /**
@@ -160,14 +175,17 @@ object VoiceEngine {
 
     // ---------- Konuşma ----------
 
-    /** Metni seslendirir. onStart ve onDone ana iş parçacığında çağrılır. */
-    fun speak(ctx: Context, key: String, text: String, speed: Float, onStart: () -> Unit, onDone: () -> Unit) {
+    /** Metni seslendirir. Geri çağrılar ana iş parçacığında çalışır. */
+    fun speak(
+        ctx: Context, key: String, text: String, speed: Float,
+        onStart: () -> Unit, onDone: () -> Unit, onError: (String) -> Unit = {}
+    ) {
         stop()
         val my = ++token
         val app = ctx.applicationContext
         if (isArabicKey(key)) {
             val t = sysTts
-            if (t == null || !sysHasArabic) { onDone(); return }
+            if (t == null || !sysHasArabic) { onError("Arapça Google sesi hazır değil"); onDone(); return }
             val female = key == AR_FEMALE
             val v = if (female) arFemaleVoice else arMaleVoice
             try { if (v != null) t.voice = v else t.language = Locale("ar") } catch (e: Exception) { }
@@ -179,20 +197,32 @@ object VoiceEngine {
                 override fun onStart(utteranceId: String?) { main.post { if (my == token) onStart() } }
                 override fun onDone(utteranceId: String?) { main.post { if (my == token) onDone() } }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { main.post { if (my == token) onDone() } }
+                override fun onError(utteranceId: String?) {
+                    main.post { if (my == token) { onError("Google sesi okuyamadı"); onDone() } }
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    main.post { if (my == token) { onError("Google sesi hatası ($errorCode)"); onDone() } }
+                }
             })
-            t.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "u$my")
+            val r = t.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "u$my")
+            if (r != TextToSpeech.SUCCESS) { onError("Google sesi başlatılamadı"); onDone() }
             return
         }
         exec.execute {
+            var at: AudioTrack? = null
             try {
                 val tts = loadKokoro(app)
                 val sid = if (key == EN_MALE) SID_MICHAEL else SID_BELLA
                 val audio = tts.generate(text = text, sid = sid, speed = speed * 0.95f)
                 if (my != token) return@execute
                 val samples = audio.samples
-                if (samples.isEmpty()) { main.post { if (my == token) onDone() }; return@execute }
-                val at = AudioTrack.Builder()
+                if (samples.isEmpty()) {
+                    main.post { if (my == token) { onError("Ses üretilemedi (boş çıktı)"); onDone() } }
+                    return@execute
+                }
+                val rate = audio.sampleRate
+                val minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+                val track0 = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -202,25 +232,56 @@ object VoiceEngine {
                     .setAudioFormat(
                         AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                            .setSampleRate(audio.sampleRate)
+                            .setSampleRate(rate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .setBufferSizeInBytes(samples.size * 4)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(maxOf(minBuf, rate * 4 / 2))
                     .build()
-                at.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+                at = track0
                 synchronized(this) {
-                    if (my != token) { at.release(); return@execute }
-                    track = at
+                    if (my != token) { track0.release(); return@execute }
+                    track = track0
                 }
-                at.play()
-                val ms = samples.size * 1000L / audio.sampleRate
+                track0.play()
                 main.post { if (my == token) onStart() }
-                main.postDelayed({ if (my == token) { releaseTrack(); onDone() } }, ms + 200)
+                var off = 0
+                val chunk = rate / 10
+                while (off < samples.size && my == token) {
+                    val n = minOf(chunk, samples.size - off)
+                    val w = track0.write(samples, off, n, AudioTrack.WRITE_BLOCKING)
+                    if (w <= 0) break
+                    off += w
+                }
+                // Çalma bitene kadar bekle
+                val endAt = System.currentTimeMillis() + samples.size * 1000L / rate + 1500
+                while (my == token && System.currentTimeMillis() < endAt) {
+                    val head = try { track0.playbackHeadPosition } catch (e: Exception) { break }
+                    if (head >= samples.size) break
+                    Thread.sleep(40)
+                }
+                if (my == token) { releaseTrack(); main.post { if (my == token) onDone() } }
             } catch (t: Throwable) {
-                main.post { if (my == token) onDone() }
+                val msg = "${t.javaClass.simpleName}: ${t.message ?: ""}".trim()
+                main.post { if (my == token) { onError(msg); onDone() } }
             }
+        }
+    }
+
+    /** Ses testi: hazırla, kısa bir cümle seslendir, adım adım sonucu bildir. */
+    fun test(ctx: Context, key: String, report: (String) -> Unit) {
+        val sample = if (isArabicKey(key)) "مَرْحَبًا! كَيْفَ حَالُكَ؟" else "Hello! Can you hear me?"
+        report("1) Ses hazırlanıyor…")
+        val t0 = System.currentTimeMillis()
+        prepare(ctx, key) { ok, err ->
+            if (!ok) { report("✗ Hazırlanamadı: ${err ?: "bilinmeyen hata"}"); return@prepare }
+            report("✓ Hazır (${System.currentTimeMillis() - t0} ms)\n2) Ses üretiliyor…")
+            val t1 = System.currentTimeMillis()
+            speak(ctx, key, sample, 1.0f,
+                onStart = { report("✓ Çalıyor (${System.currentTimeMillis() - t1} ms). Duymuyorsan medya sesini aç.") },
+                onDone = { },
+                onError = { report("✗ Hata: $it") })
         }
     }
 
