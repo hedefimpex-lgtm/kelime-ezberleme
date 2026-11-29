@@ -3,7 +3,10 @@ package com.arapcakelime.app
 import android.content.Context
 import android.content.SharedPreferences
 
-/** Ayarlar ve kelime sırası. 100 kelimenin hepsi karışık sırayla gösterilir, bitince yeniden karıştırılır. */
+/**
+ * Ayarlar ve kelime sırası. Seçilen havuzdaki (Arapça / İngilizce / ikisi) kelimelerin
+ * hepsi karışık sırayla gösterilir, bitince yeniden karıştırılır.
+ */
 object Prefs {
     private fun sp(c: Context): SharedPreferences =
         c.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
@@ -16,45 +19,53 @@ object Prefs {
 
     fun shownCount(c: Context): Int = sp(c).getInt("gosterilen", 0)
 
-    const val DIL_TR = "tr"
-    const val DIL_EN = "en"
-    const val DIL_IKISI = "ikisi"
+    const val MOD_AR = "ar"
+    const val MOD_EN = "en"
+    const val MOD_IKISI = "ikisi"
 
-    /** Kartta Arapçanın altında gösterilecek dil: tr, en veya ikisi. */
-    fun language(c: Context): String = sp(c).getString("dil", DIL_TR) ?: DIL_TR
+    /** Gösterilecek kelimeler: ar, en veya ikisi (karışık). */
+    fun mode(c: Context): String = sp(c).getString("mod", MOD_AR) ?: MOD_AR
 
-    fun setLanguage(c: Context, value: String) {
-        sp(c).edit().putString("dil", value).apply()
+    fun setMode(c: Context, value: String) {
+        sp(c).edit().putString("mod", value).apply()
     }
 
-    /** Seçilen dile göre anlam metni (ikisi seçiliyse "Türkçe / English"). */
-    fun meaning(c: Context, w: Word): String = when (language(c)) {
-        DIL_EN -> w.ingilizce
-        DIL_IKISI -> "${w.turkce} / ${w.ingilizce}"
-        else -> w.turkce
+    /** Words.all içindeki, seçili moda ait indeksler. */
+    fun pool(c: Context): List<Int> {
+        val ar = Words.arapca.size
+        val en = Words.ingilizce.size
+        return when (mode(c)) {
+            MOD_EN -> (ar until ar + en).toList()
+            MOD_IKISI -> (0 until ar + en).toList()
+            else -> (0 until ar).toList()
+        }
     }
 
-    /** Sıradaki kelimenin listedeki indeksini döndürür ve sırayı ilerletir. */
+    /** Sıradaki kelimenin Words.all içindeki indeksini döndürür ve sırayı ilerletir. */
     @Synchronized
     fun nextIndex(c: Context): Int {
         val p = sp(c)
-        val total = Words.list.size
+        val mode = mode(c)
+        val pool = pool(c)
         var order: List<Int> = p.getString("sira", null)
             ?.split(",")
             ?.mapNotNull { it.toIntOrNull() }
             ?: emptyList()
         var pos = p.getInt("konum", 0)
-        if (order.size != total || pos >= total) {
-            val last = order.getOrNull(total - 1)
-            order = (0 until total).shuffled()
+        val poolChanged = p.getString("havuz", MOD_AR) != mode ||
+            order.size != pool.size || !order.all { it in pool }
+        if (poolChanged || pos >= order.size) {
+            val last = if (poolChanged) null else order.lastOrNull()
+            order = pool.shuffled()
             // Yeni turun ilk kelimesi bir önceki turun son kelimesiyle aynı olmasın
-            if (last != null && order[0] == last) {
+            if (last != null && order.size > 1 && order[0] == last) {
                 order = order.drop(1) + order[0]
             }
             pos = 0
         }
         val index = order[pos]
         p.edit()
+            .putString("havuz", mode)
             .putString("sira", order.joinToString(","))
             .putInt("konum", pos + 1)
             .putInt("gosterilen", p.getInt("gosterilen", 0) + 1)

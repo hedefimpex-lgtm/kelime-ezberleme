@@ -62,7 +62,7 @@ class WordService : Service() {
     private fun showNextWord() {
         val index = Prefs.nextIndex(this)
         // Kart açılamasa bile (izin yoksa) kelime bildirimde görünsün
-        goForeground(Words.list[index])
+        goForeground(Words.all[index])
         val i = Intent(this, WordActivity::class.java)
             .putExtra(WordActivity.EXTRA_INDEX, index)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -82,7 +82,7 @@ class WordService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val title = word?.let { "${it.arapca}  •  ${Prefs.meaning(this, it)}" } ?: "Arapça Kelime aktif"
+        val title = word?.let { "${it.kelime}  •  ${it.turkce}" } ?: "Arapça Kelime aktif"
         val text = word?.let { "Okunuşu: ${it.okunus}" } ?: "Kilit her açıldığında yeni bir kelime gelecek"
         val n: Notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kitap)

@@ -59,13 +59,20 @@ class MainActivity : Activity() {
             "Durum: AKTİF  •  Şimdiye kadar ${Prefs.shownCount(this)} kelime gösterildi"
         else "Durum: kapalı"
 
-        val lang = Prefs.language(this)
-        langButtons.forEach { (code, b) -> style(b, filled = code == lang) }
+        val mode = Prefs.mode(this)
+        langButtons.forEach { (code, b) -> style(b, filled = code == mode) }
         val sb = StringBuilder()
-        Words.list.forEachIndexed { i, w ->
-            sb.append("${i + 1}.  ${w.arapca}   (${w.okunus})  —  ${Prefs.meaning(this, w)}\n")
-        }
+        if (mode != Prefs.MOD_EN) appendList(sb, "ARAPÇA", Words.arapca)
+        if (mode == Prefs.MOD_IKISI) sb.append("\n")
+        if (mode != Prefs.MOD_AR) appendList(sb, "İNGİLİZCE", Words.ingilizce)
         tvList.text = sb.toString()
+    }
+
+    private fun appendList(sb: StringBuilder, title: String, list: List<Word>) {
+        sb.append("— $title —\n")
+        list.forEachIndexed { i, w ->
+            sb.append("${i + 1}.  ${w.kelime}   (${w.okunus})  —  ${w.turkce}\n")
+        }
     }
 
     private fun mark(ok: Boolean) = if (ok) "✅" else "⬜"
@@ -126,13 +133,13 @@ class MainActivity : Activity() {
             col.addView(v, LinearLayout.LayoutParams(mw, wc).apply { topMargin = top.dp() })
 
         add(text("Arapça Kelime", 28f, bold = true, color = "#0F3D2E"), 0)
-        add(text("Ekran kilidini her açtığında ortada Arapça (harekeli), altında seçtiğin dildeki anlamıyla yeni bir kelime gelir. 100 kelimenin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
+        add(text("Ekran kilidini her açtığında ortada yeni bir kelime (Arapça harekeli veya İngilizce), altında okunuşu ve Türkçe anlamı gelir. Seçtiğin listedeki kelimelerin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
 
-        add(text("Gösterilecek dil", 20f, bold = true, color = "#0F3D2E"), 24)
+        add(text("Hangi dilin kelimeleri gelsin?", 20f, bold = true, color = "#0F3D2E"), 24)
         val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(Prefs.DIL_TR to "Türkçe", Prefs.DIL_EN to "English", Prefs.DIL_IKISI to "İkisi").forEachIndexed { i, (code, label) ->
+        listOf(Prefs.MOD_AR to "Arapça", Prefs.MOD_EN to "İngilizce", Prefs.MOD_IKISI to "İkisi").forEachIndexed { i, (code, label) ->
             val b = button(label, filled = false) {
-                Prefs.setLanguage(this, code)
+                Prefs.setMode(this, code)
                 refresh()
             }
             langButtons[code] = b
@@ -156,7 +163,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, WordActivity::class.java))
         }, 10)
 
-        add(text("100 kelime", 20f, bold = true, color = "#0F3D2E"), 30)
+        add(text("Kelime listesi", 20f, bold = true, color = "#0F3D2E"), 30)
         tvList = text("", 17f).apply { setLineSpacing(8.dp().toFloat(), 1f) }
         add(tvList, 8)
 

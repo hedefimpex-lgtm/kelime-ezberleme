@@ -13,21 +13,20 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Kilit açılınca gelen tam ekran kelime kartı: ortada Arapça, altında Türkçe. */
+/** Kilit açılınca gelen tam ekran kelime kartı: ortada kelime (Arapça veya İngilizce), altında Türkçe. */
 class WordActivity : Activity() {
 
     private lateinit var tvNo: TextView
     private lateinit var tvAr: TextView
     private lateinit var tvOk: TextView
     private lateinit var tvTr: TextView
-    private lateinit var tvEn: TextView
     private var current = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
         val saved = savedInstanceState?.getInt(KEY_CURRENT, -1) ?: -1
-        if (saved in Words.list.indices) render(saved) else show(intent)
+        if (saved in Words.all.indices) render(saved) else show(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -43,24 +42,19 @@ class WordActivity : Activity() {
 
     private fun show(i: Intent?) {
         val idx = i?.getIntExtra(EXTRA_INDEX, -1) ?: -1
-        render(if (idx in Words.list.indices) idx else Prefs.nextIndex(this))
+        render(if (idx in Words.all.indices) idx else Prefs.nextIndex(this))
     }
 
     private fun render(index: Int) {
         current = index
-        val w = Words.list[index]
-        tvNo.text = "Kelime ${index + 1} / ${Words.list.size}"
-        tvAr.text = w.arapca
+        val w = Words.all[index]
+        val list = if (w.arapcaMi) Words.arapca else Words.ingilizce
+        val no = if (w.arapcaMi) index + 1 else index - Words.arapca.size + 1
+        tvNo.text = "${if (w.arapcaMi) "ARAPÇA" else "İNGİLİZCE"}  •  $no / ${list.size}"
+        tvAr.textDirection = if (w.arapcaMi) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+        tvAr.text = w.kelime
         tvOk.text = w.okunus
-        when (Prefs.language(this)) {
-            Prefs.DIL_EN -> { tvTr.text = w.ingilizce; tvEn.visibility = View.GONE }
-            Prefs.DIL_IKISI -> {
-                tvTr.text = w.turkce
-                tvEn.text = w.ingilizce
-                tvEn.visibility = View.VISIBLE
-            }
-            else -> { tvTr.text = w.turkce; tvEn.visibility = View.GONE }
-        }
+        tvTr.text = w.turkce
     }
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
@@ -110,13 +104,6 @@ class WordActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        tvEn = TextView(this).apply {
-            setTextColor(Color.parseColor("#C9DED6"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-        }
-
         val mw = LinearLayout.LayoutParams.MATCH_PARENT
         val wc = LinearLayout.LayoutParams.WRAP_CONTENT
         center.addView(tvNo, LinearLayout.LayoutParams(mw, wc))
@@ -126,7 +113,6 @@ class WordActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL; topMargin = 22.dp(); bottomMargin = 22.dp()
         })
         center.addView(tvTr, LinearLayout.LayoutParams(mw, wc))
-        center.addView(tvEn, LinearLayout.LayoutParams(mw, wc).apply { topMargin = 8.dp() })
 
         root.addView(center, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
