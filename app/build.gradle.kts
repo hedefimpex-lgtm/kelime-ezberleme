@@ -33,10 +33,6 @@ android {
         }
     }
 
-    androidResources {
-        noCompress += listOf("onnx", "bin")
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
