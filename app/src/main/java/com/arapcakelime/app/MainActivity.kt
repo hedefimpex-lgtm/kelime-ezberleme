@@ -138,6 +138,9 @@ class MainActivity : Activity() {
         add(button("🎙️  Konuşma pratiği (sesli / yazılı)", filled = true) {
             startActivity(Intent(this, PracticeActivity::class.java))
         }, 18)
+        add(button("📖  Sözlük (TR ↔ EN, TR ↔ AR)", filled = false) {
+            startActivity(Intent(this, DictionaryActivity::class.java))
+        }, 10)
 
         add(text("Hangi dilin kelimeleri gelsin?", 20f, bold = true, color = "#0F3D2E"), 24)
         val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

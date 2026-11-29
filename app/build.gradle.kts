@@ -11,8 +11,8 @@ android {
         applicationId = "com.arapcakelime.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.2"
+        versionCode = 11
+        versionName = "2.3"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -43,4 +43,6 @@ android {
 dependencies {
     // sherpa-onnx (Piper sesleri için cihaz içi TTS). Dosya CI'da indirilir: app/libs/sherpa-onnx.aar
     implementation(files("libs/sherpa-onnx.aar"))
+    // Google ML Kit çeviri (ücretsiz, cihaz içi; dil paketleri ilk kullanımda indirilir)
+    implementation("com.google.mlkit:translate:17.0.3")
 }

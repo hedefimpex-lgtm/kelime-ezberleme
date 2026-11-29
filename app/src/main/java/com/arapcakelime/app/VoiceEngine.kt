@@ -29,6 +29,8 @@ object VoiceEngine {
     const val EN_MALE = "en_male"
     const val AR_FEMALE = "ar_female"
     const val AR_MALE = "ar_male"
+    /** Türkçe: telefonun Google Türkçe sesi (sözlükte okunuş için) */
+    const val TR = "tr"
 
     // kokoro-en-v0_19 konuşmacıları: 1 = af_bella, 6 = am_michael
     private const val SID_BELLA = 1
@@ -64,6 +66,13 @@ object VoiceEngine {
     /** Sesi hazırlar (ilk seferde birkaç saniye sürebilir). onReady ana iş parçacığında çağrılır. */
     fun prepare(ctx: Context, key: String, onReady: (Boolean, String?) -> Unit) {
         val app = ctx.applicationContext
+        if (key == TR) {
+            initSystemTts(app) { _ ->
+                val ok = trAvailable()
+                onReady(ok, if (ok) null else "Telefonunda Türkçe Google sesi bulunamadı.")
+            }
+            return
+        }
         if (isArabicKey(key)) {
             initSystemTts(app) { ok ->
                 onReady(ok, if (ok) null else
@@ -170,6 +179,10 @@ object VoiceEngine {
         } catch (e: Exception) { }
     }
 
+    private fun trAvailable(): Boolean = try {
+        (sysTts?.isLanguageAvailable(Locale("tr")) ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+    } catch (e: Exception) { false }
+
     /** Telefonda Google'ın ses paketini indirme ekranını açar. */
     fun installVoiceDataIntent() = android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
 
@@ -183,15 +196,21 @@ object VoiceEngine {
         stop()
         val my = ++token
         val app = ctx.applicationContext
-        if (isArabicKey(key)) {
+        if (isArabicKey(key) || key == TR) {
             val t = sysTts
-            if (t == null || !sysHasArabic) { onError("Arapça Google sesi hazır değil"); onDone(); return }
-            val female = key == AR_FEMALE
-            val v = if (female) arFemaleVoice else arMaleVoice
-            try { if (v != null) t.voice = v else t.language = Locale("ar") } catch (e: Exception) { }
-            // Kadın ve erkek için ayrı ses yoksa tonla ayır
-            val sameVoice = arMaleVoice == null || arMaleVoice == arFemaleVoice
-            t.setPitch(if (!sameVoice) 1.0f else if (female) 1.12f else 0.82f)
+            if (key == TR) {
+                if (t == null || !trAvailable()) { onError("Türkçe Google sesi hazır değil"); onDone(); return }
+                try { t.language = Locale("tr") } catch (e: Exception) { }
+                t.setPitch(1.0f)
+            } else {
+                if (t == null || !sysHasArabic) { onError("Arapça Google sesi hazır değil"); onDone(); return }
+                val female = key == AR_FEMALE
+                val v = if (female) arFemaleVoice else arMaleVoice
+                try { if (v != null) t.voice = v else t.language = Locale("ar") } catch (e: Exception) { }
+                // Kadın ve erkek için ayrı ses yoksa tonla ayır
+                val sameVoice = arMaleVoice == null || arMaleVoice == arFemaleVoice
+                t.setPitch(if (!sameVoice) 1.0f else if (female) 1.12f else 0.82f)
+            }
             t.setSpeechRate(speed * 0.95f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { main.post { if (my == token) onStart() } }
