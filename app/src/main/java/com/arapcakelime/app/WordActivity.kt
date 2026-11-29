@@ -3,9 +3,6 @@ package com.arapcakelime.app
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -17,13 +14,14 @@ import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Kilit açılınca gelen kelime kartı: gün batımı manzarası üzerinde buzlu cam kart.
+ * Kilit açılınca gelen kelime kartı: ekranın ortasında, içeriği kadar büyük buzlu cam kart.
  * Ortada kelime (Arapça / İngilizce), altında okunuş ve Türkçe anlam.
  */
 class WordActivity : Activity() {
@@ -76,45 +74,35 @@ class WordActivity : Activity() {
     private fun shadow(tv: TextView) = tv.setShadowLayer(10f, 0f, 2f, Color.parseColor("#59000000"))
 
     private fun buildUi() {
-        val root = FrameLayout(this)
-
-        // Arka plan manzarası
-        val bg = ImageView(this).apply {
-            setImageResource(R.drawable.bg_manzara)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+        // Pencere: arkada kendi ekranın görünür, Android 12+ bulanıklaşır
+        if (Build.VERSION.SDK_INT >= 31) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = 50.dp() }
         }
-        root.addView(bg, FrameLayout.LayoutParams(-1, -1))
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#4D000000"))
+            // Kartın dışına dokununca kapat
+            setOnClickListener { finish() }
+        }
 
         // Buzlu cam kart
         val card = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#A6355846"), Color.parseColor("#A61A2C23"))
+            ).apply {
                 cornerRadius = 30.dp().toFloat()
-                setColor(Color.parseColor("#2EFFFFFF"))
                 setStroke(3, Color.parseColor("#80FFFFFF"))
             }
             clipToOutline = true
-            elevation = 10.dp().toFloat()
-        }
-
-        // Android 12+ : kartın arkasındaki manzarayı gerçekten bulanıklaştır
-        if (Build.VERSION.SDK_INT >= 31) {
-            val blur = ImageView(this).apply {
-                setImageResource(R.drawable.bg_manzara)
-                scaleType = ImageView.ScaleType.MATRIX
-                setRenderEffect(RenderEffect.createBlurEffect(60f, 60f, Shader.TileMode.CLAMP))
-            }
-            card.addView(blur, FrameLayout.LayoutParams(-1, -1))
-            val tint = View(this).apply { setBackgroundColor(Color.parseColor("#26FFFFFF")) }
-            card.addView(tint, FrameLayout.LayoutParams(-1, -1))
-            card.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                alignBlur(blur, root, card)
-            }
+            elevation = 16.dp().toFloat()
+            isClickable = true // kartın içine dokunmak kapatmasın
         }
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24.dp(), 34.dp(), 24.dp(), 26.dp())
+            setPadding(22.dp(), 26.dp(), 22.dp(), 14.dp())
         }
 
         // Başlık: kelimenin kendisi
@@ -140,10 +128,10 @@ class WordActivity : Activity() {
 
         val mw = -1
         val wc = -2
-        content.addView(tvAr, LinearLayout.LayoutParams(mw, 110.dp()))
+        content.addView(tvAr, LinearLayout.LayoutParams(mw, 96.dp()))
         content.addView(tvNo, LinearLayout.LayoutParams(mw, wc).apply { topMargin = 2.dp() })
         content.addView(field(R.drawable.ic_ses, "Okunuşu", tvOk, 18f, bold = false),
-            LinearLayout.LayoutParams(mw, wc).apply { topMargin = 30.dp() })
+            LinearLayout.LayoutParams(mw, wc).apply { topMargin = 22.dp() })
         content.addView(field(R.drawable.ic_ceviri, "Türkçe anlamı", tvTr, 20f, bold = true),
             LinearLayout.LayoutParams(mw, wc).apply { topMargin = 14.dp() })
 
@@ -163,7 +151,7 @@ class WordActivity : Activity() {
             isFocusable = true
             setOnClickListener { finish() }
         }
-        content.addView(ok, LinearLayout.LayoutParams(mw, 56.dp()).apply { topMargin = 30.dp() })
+        content.addView(ok, LinearLayout.LayoutParams(mw, 54.dp()).apply { topMargin = 22.dp() })
 
         // "Başka kelime? Sonraki"
         val next = TextView(this).apply {
@@ -181,11 +169,11 @@ class WordActivity : Activity() {
             setOnClickListener { render(Prefs.nextIndex(this@WordActivity)) }
         }
         shadow(next)
-        content.addView(next, LinearLayout.LayoutParams(mw, wc).apply { topMargin = 12.dp() })
+        content.addView(next, LinearLayout.LayoutParams(mw, wc).apply { topMargin = 4.dp() })
 
         card.addView(content, FrameLayout.LayoutParams(-1, -2))
         root.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply {
-            setMargins(26.dp(), 0, 26.dp(), 0)
+            setMargins(24.dp(), 0, 24.dp(), 0)
         })
 
         setContentView(root)
@@ -223,21 +211,6 @@ class WordActivity : Activity() {
         col.addView(value)
         box.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 18.dp() })
         return box
-    }
-
-    /** Bulanık kopyayı arka plandaki manzarayla birebir hizalar (centerCrop + kart konumu). */
-    private fun alignBlur(blur: ImageView, root: View, card: View) {
-        val d = blur.drawable ?: return
-        val dw = d.intrinsicWidth.toFloat()
-        val dh = d.intrinsicHeight.toFloat()
-        if (dw <= 0f || dh <= 0f || root.width == 0) return
-        val scale = maxOf(root.width / dw, root.height / dh)
-        val dx = (root.width - dw * scale) / 2f - card.left
-        val dy = (root.height - dh * scale) / 2f - card.top
-        blur.imageMatrix = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate(dx, dy)
-        }
     }
 
     companion object {
