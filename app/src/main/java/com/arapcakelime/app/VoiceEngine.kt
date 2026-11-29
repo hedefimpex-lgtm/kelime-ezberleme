@@ -9,78 +9,84 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
  * Ses motoru.
- * - Piper (sherpa-onnx, cihaz içi, ücretsiz): en_female (lessac), en_male (ryan), ar_male (kareem)
- * - Arapça kadın: Piper'da yok, telefondaki ücretsiz Google Arapça sesi kullanılır.
+ * - İngilizce: Kokoro (sherpa-onnx, cihaz içi, ücretsiz). Kadın = Bella, erkek = Michael.
+ * - Arapça: telefonun ücretsiz Google Arapça sesleri (kadın / erkek).
  */
 object VoiceEngine {
 
     const val EN_FEMALE = "en_female"
     const val EN_MALE = "en_male"
+    const val AR_FEMALE = "ar_female"
     const val AR_MALE = "ar_male"
-    const val AR_FEMALE_SYSTEM = "ar_female_system"
 
-    private const val ESPEAK_VERSION = "1"
+    // kokoro-en-v0_19 konuşmacıları: 1 = af_bella, 6 = am_michael
+    private const val SID_BELLA = 1
+    private const val SID_MICHAEL = 6
+    private const val ESPEAK_VERSION = "2"
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val piper = HashMap<String, OfflineTts>()
+    private var kokoro: OfflineTts? = null
     @Volatile private var token = 0
     private var track: AudioTrack? = null
 
     private var sysTts: TextToSpeech? = null
     private var sysReady = false
     private var sysHasArabic = false
+    private var arFemaleVoice: Voice? = null
+    private var arMaleVoice: Voice? = null
 
     fun voiceKey(arabic: Boolean, female: Boolean): String = when {
         !arabic && female -> EN_FEMALE
         !arabic -> EN_MALE
-        female -> AR_FEMALE_SYSTEM
+        female -> AR_FEMALE
         else -> AR_MALE
     }
 
-    fun hasPiper(ctx: Context, key: String): Boolean = try {
-        ctx.assets.list("voices/$key")?.contains("model.onnx") == true
+    fun isArabicKey(key: String) = key == AR_FEMALE || key == AR_MALE
+
+    fun hasKokoro(ctx: Context): Boolean = try {
+        ctx.assets.list("voices/kokoro")?.contains("model.onnx") == true
     } catch (e: Exception) { false }
 
-    /** Ses modelini hazırlar (ilk seferde birkaç saniye sürebilir). onReady ana iş parçacığında çağrılır. */
+    /** Sesi hazırlar (ilk seferde birkaç saniye sürebilir). onReady ana iş parçacığında çağrılır. */
     fun prepare(ctx: Context, key: String, onReady: (Boolean, String?) -> Unit) {
         val app = ctx.applicationContext
-        if (key == AR_FEMALE_SYSTEM) {
+        if (isArabicKey(key)) {
             initSystemTts(app) { ok ->
-                onReady(ok, if (ok) null else "Telefonunda Arapça Google sesi bulunamadı. Erkek sese geçebilirsin.")
+                onReady(ok, if (ok) null else
+                    "Telefonunda Arapça Google sesi yok. Pratik ekranındaki \"Arapça ses paketini indir\" düğmesini kullan.")
             }
             return
         }
         exec.execute {
-            val result = try {
-                loadPiper(app, key)
-                true to null
-            } catch (t: Throwable) {
-                false to "Ses modeli yüklenemedi: ${t.message}"
-            }
+            val result = try { loadKokoro(app); true to null }
+            catch (t: Throwable) { false to "Ses modeli yüklenemedi: ${t.message}" }
             main.post { onReady(result.first, result.second) }
         }
     }
 
-    private fun loadPiper(ctx: Context, key: String): OfflineTts {
-        piper[key]?.let { return it }
-        if (!hasPiper(ctx, key)) throw IllegalStateException("$key modeli APK içinde yok")
+    private fun loadKokoro(ctx: Context): OfflineTts {
+        kokoro?.let { return it }
+        if (!hasKokoro(ctx)) throw IllegalStateException("Kokoro modeli APK içinde yok")
         val dataDir = ensureEspeak(ctx)
         val cfg = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(
-                    model = "voices/$key/model.onnx",
-                    tokens = "voices/$key/tokens.txt",
+                kokoro = OfflineTtsKokoroModelConfig(
+                    model = "voices/kokoro/model.onnx",
+                    voices = "voices/kokoro/voices.bin",
+                    tokens = "voices/kokoro/tokens.txt",
                     dataDir = dataDir
                 ),
                 numThreads = 2,
@@ -88,12 +94,10 @@ object VoiceEngine {
                 provider = "cpu"
             )
         )
-        val tts = OfflineTts(assetManager = ctx.assets, config = cfg)
-        piper[key] = tts
-        return tts
+        return OfflineTts(assetManager = ctx.assets, config = cfg).also { kokoro = it }
     }
 
-    /** espeak-ng-data klasörünü assets'ten dosya sistemine bir kez kopyalar (Piper telaffuz verisi). */
+    /** espeak-ng-data klasörünü assets'ten dosya sistemine bir kez kopyalar (telaffuz verisi). */
     private fun ensureEspeak(ctx: Context): String {
         val dir = File(ctx.filesDir, "espeak-ng-data")
         val marker = File(ctx.filesDir, "espeak-ng-data.v$ESPEAK_VERSION")
@@ -116,34 +120,61 @@ object VoiceEngine {
         }
     }
 
+    // ---------- Google Arapça sesleri ----------
+
     private fun initSystemTts(ctx: Context, done: (Boolean) -> Unit) {
-        if (sysReady) { done(sysHasArabic); return }
+        if (sysReady && sysHasArabic) { done(true); return }
+        sysTts?.shutdown()
         sysTts = TextToSpeech(ctx) { status ->
             val t = sysTts
             if (status == TextToSpeech.SUCCESS && t != null) {
                 val r = t.setLanguage(Locale("ar"))
                 sysHasArabic = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
-                // Mümkünse kadın sesini seç
-                try {
-                    val female = t.voices?.filter { it.locale.language == "ar" && !it.isNetworkConnectionRequired }
-                        ?.firstOrNull { it.name.contains("female", true) || it.name.contains("-arc-", true) }
-                    if (female != null) t.voice = female
-                } catch (e: Exception) { }
+                pickArabicVoices(t)
             }
             sysReady = true
             main.post { done(sysHasArabic) }
         }
     }
 
+    /**
+     * Google'ın Arapça sesleri: ar-xa-x-arc / are (kadın), ar-xa-x-ard / arz (erkek).
+     * Android ses cinsiyetini bildirmediği için ada göre seçilir; bulunamazsa ton (pitch) ile ayrılır.
+     */
+    private fun pickArabicVoices(t: TextToSpeech) {
+        try {
+            val all = t.voices?.filter { it.locale.language == "ar" } ?: emptyList()
+            val local = all.filter { !it.isNetworkConnectionRequired }.ifEmpty { all }
+            arFemaleVoice = local.firstOrNull { v ->
+                listOf("female", "-arc-", "-are-").any { v.name.contains(it, true) }
+            } ?: local.firstOrNull()
+            arMaleVoice = local.firstOrNull { v ->
+                v.name.contains("-ard-", true) || v.name.contains("-arz-", true) ||
+                    (v.name.contains("male", true) && !v.name.contains("female", true))
+            } ?: local.firstOrNull { it != arFemaleVoice }
+        } catch (e: Exception) { }
+    }
+
+    /** Telefonda Google'ın ses paketini indirme ekranını açar. */
+    fun installVoiceDataIntent() = android.content.Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+
+    // ---------- Konuşma ----------
+
     /** Metni seslendirir. onStart ve onDone ana iş parçacığında çağrılır. */
     fun speak(ctx: Context, key: String, text: String, speed: Float, onStart: () -> Unit, onDone: () -> Unit) {
         stop()
         val my = ++token
         val app = ctx.applicationContext
-        if (key == AR_FEMALE_SYSTEM) {
+        if (isArabicKey(key)) {
             val t = sysTts
             if (t == null || !sysHasArabic) { onDone(); return }
-            t.setSpeechRate(speed)
+            val female = key == AR_FEMALE
+            val v = if (female) arFemaleVoice else arMaleVoice
+            try { if (v != null) t.voice = v else t.language = Locale("ar") } catch (e: Exception) { }
+            // Kadın ve erkek için ayrı ses yoksa tonla ayır
+            val sameVoice = arMaleVoice == null || arMaleVoice == arFemaleVoice
+            t.setPitch(if (!sameVoice) 1.0f else if (female) 1.12f else 0.82f)
+            t.setSpeechRate(speed * 0.95f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { main.post { if (my == token) onStart() } }
                 override fun onDone(utteranceId: String?) { main.post { if (my == token) onDone() } }
@@ -155,10 +186,9 @@ object VoiceEngine {
         }
         exec.execute {
             try {
-                val tts = loadPiper(app, key)
-                // Ryan doğal olarak hızlı konuşur; öğrenenler için biraz yavaşlatılır
-                val base = if (key == EN_MALE) 0.82f else 1.0f
-                val audio = tts.generate(text = text, sid = 0, speed = speed * base)
+                val tts = loadKokoro(app)
+                val sid = if (key == EN_MALE) SID_MICHAEL else SID_BELLA
+                val audio = tts.generate(text = text, sid = sid, speed = speed * 0.95f)
                 if (my != token) return@execute
                 val samples = audio.samples
                 if (samples.isEmpty()) { main.post { if (my == token) onDone() }; return@execute }
@@ -187,9 +217,7 @@ object VoiceEngine {
                 at.play()
                 val ms = samples.size * 1000L / audio.sampleRate
                 main.post { if (my == token) onStart() }
-                main.postDelayed({
-                    if (my == token) { releaseTrack(); onDone() }
-                }, ms + 200)
+                main.postDelayed({ if (my == token) { releaseTrack(); onDone() } }, ms + 200)
             } catch (t: Throwable) {
                 main.post { if (my == token) onDone() }
             }

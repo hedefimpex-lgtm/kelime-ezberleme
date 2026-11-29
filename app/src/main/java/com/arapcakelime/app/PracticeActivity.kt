@@ -59,15 +59,17 @@ class PracticeActivity : Activity() {
         avRow.addView(avatarCard(arabic, false, !female), LinearLayout.LayoutParams(0, wc, 1f).apply { marginStart = d(6) })
         add(avRow, 8)
 
-        val key = VoiceEngine.voiceKey(arabic, female)
-        val note = when {
-            key == VoiceEngine.AR_FEMALE_SYSTEM ->
-                "Not: Piper'da Arapça kadın sesi olmadığı için Leyla, telefondaki ücretsiz Google Arapça sesini kullanır."
-            !VoiceEngine.hasPiper(this, key) ->
-                "Uyarı: Bu ses modeli bu sürümde bulunamadı."
-            else -> "Ses: Piper yapay zekâ sesi (cihaz içi, ücretsiz)."
+        if (arabic) {
+            add(Ui.text(this, "Ses: telefonun ücretsiz Google Arapça sesi (kadın ve erkek). Ses paketi indirildikten sonra internetsiz çalışır.", 13f, "#B3FFFFFF"), 10)
+            add(Ui.pill(this, "Arapça ses paketini indir / kontrol et", false) {
+                try { startActivity(VoiceEngine.installVoiceDataIntent()) }
+                catch (e: Exception) { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+            }, 8)
+        } else {
+            val note = if (VoiceEngine.hasKokoro(this)) "Ses: Kokoro yapay zekâ sesi (cihaz içi, ücretsiz, internet gerekmez)."
+                else "Uyarı: Kokoro ses modeli bu sürümde bulunamadı."
+            add(Ui.text(this, note, 13f, "#B3FFFFFF"), 10)
         }
-        add(Ui.text(this, note, 13f, "#B3FFFFFF"), 10)
 
         add(Ui.text(this, "Senaryolar", 18f, bold = true), 26)
         val list = if (arabic) Dialogs.arabic else Dialogs.english
