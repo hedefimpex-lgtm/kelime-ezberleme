@@ -1,0 +1,172 @@
+package com.arapcakelime.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Kurulum ekranı: izinler, başlat/durdur, örnek kart ve kelime listesi. */
+class MainActivity : Activity() {
+
+    private lateinit var stOverlay: TextView
+    private lateinit var stNotif: TextView
+    private lateinit var stBattery: TextView
+    private lateinit var btnToggle: TextView
+    private lateinit var tvStatus: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Prefs.isEnabled(this)) WordService.start(this)
+        refresh()
+    }
+
+    private fun canOverlay() = Settings.canDrawOverlays(this)
+
+    private fun hasNotif() = Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun batteryFree() =
+        getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    private fun refresh() {
+        stOverlay.text = mark(canOverlay()) + "  1. Diğer uygulamaların üzerinde gösterme izni"
+        stNotif.text = mark(hasNotif()) + "  2. Bildirim izni"
+        stBattery.text = mark(batteryFree()) + "  3. Pil kısıtlamasını kaldır (önerilir)"
+        val on = Prefs.isEnabled(this)
+        btnToggle.text = if (on) "Durdur" else "Başlat"
+        tvStatus.text = if (on)
+            "Durum: AKTİF  •  Şimdiye kadar ${Prefs.shownCount(this)} kelime gösterildi"
+        else "Durum: kapalı"
+    }
+
+    private fun mark(ok: Boolean) = if (ok) "✅" else "⬜"
+
+    private fun toggle() {
+        if (Prefs.isEnabled(this)) {
+            Prefs.setEnabled(this, false)
+            WordService.stop(this)
+        } else {
+            if (!canOverlay()) {
+                Toast.makeText(this, "Önce 1. adımdaki izni vermelisin", Toast.LENGTH_LONG).show()
+                openOverlaySettings()
+                return
+            }
+            Prefs.setEnabled(this, true)
+            WordService.start(this)
+            Toast.makeText(this, "Hazır! Ekranı kilitleyip açınca kelime gelecek.", Toast.LENGTH_LONG).show()
+        }
+        refresh()
+    }
+
+    private fun openOverlaySettings() {
+        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+    }
+
+    private fun askNotif() {
+        if (Build.VERSION.SDK_INT >= 33 && !hasNotif()) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    private fun askBattery() {
+        if (batteryFree()) return
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refresh()
+    }
+
+    // ---------- Arayüz ----------
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+
+    private fun buildUi() {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dp(), 28.dp(), 20.dp(), 28.dp())
+        }
+        val mw = LinearLayout.LayoutParams.MATCH_PARENT
+        val wc = LinearLayout.LayoutParams.WRAP_CONTENT
+        fun add(v: android.view.View, top: Int = 12) =
+            col.addView(v, LinearLayout.LayoutParams(mw, wc).apply { topMargin = top.dp() })
+
+        add(text("Arapça Kelime", 28f, bold = true, color = "#0F3D2E"), 0)
+        add(text("Ekran kilidini her açtığında ortada Arapça (harekeli), altında Türkçe anlamıyla yeni bir kelime gelir. 100 kelimenin hepsi karışık sırayla gösterilir, bitince yeniden başlar.", 15f, color = "#444444"))
+
+        add(text("Kurulum", 20f, bold = true, color = "#0F3D2E"), 24)
+        stOverlay = text("", 16f); add(stOverlay)
+        add(button("İzni aç", filled = false) { openOverlaySettings() }, 6)
+        stNotif = text("", 16f); add(stNotif, 18)
+        add(button("Bildirime izin ver", filled = false) { askNotif() }, 6)
+        stBattery = text("", 16f); add(stBattery, 18)
+        add(button("Pil ayarını aç", filled = false) { askBattery() }, 6)
+
+        tvStatus = text("", 15f, bold = true, color = "#0F7B5A"); add(tvStatus, 26)
+        btnToggle = button("Başlat", filled = true) { toggle() }; add(btnToggle, 10)
+        add(button("Örnek kartı göster", filled = false) {
+            startActivity(Intent(this, WordActivity::class.java))
+        }, 10)
+
+        add(text("100 kelime", 20f, bold = true, color = "#0F3D2E"), 30)
+        val sb = StringBuilder()
+        Words.list.forEachIndexed { i, w ->
+            sb.append("${i + 1}.  ${w.arapca}   (${w.okunus})  —  ${w.turkce}\n")
+        }
+        add(text(sb.toString(), 17f).apply { setLineSpacing(8.dp().toFloat(), 1f) }, 8)
+
+        add(text("İpucu: Xiaomi, Huawei, Oppo gibi telefonlarda ayrıca uygulama ayarlarından \"Otomatik başlatma\" iznini açman gerekebilir; yoksa telefon servisi kapatabilir.", 13f, color = "#777777"), 16)
+
+        setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    private fun text(s: String, size: Float, bold: Boolean = false, color: String = "#222222") =
+        TextView(this).apply {
+            text = s
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            setTextColor(Color.parseColor(color))
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+
+    private fun button(s: String, filled: Boolean, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = s
+            gravity = Gravity.CENTER
+            minHeight = 48.dp()
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (filled) Color.WHITE else Color.parseColor("#0F7B5A"))
+            background = GradientDrawable().apply {
+                cornerRadius = 24.dp().toFloat()
+                if (filled) setColor(Color.parseColor("#0F7B5A"))
+                else setStroke(2.dp(), Color.parseColor("#0F7B5A"))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+}
