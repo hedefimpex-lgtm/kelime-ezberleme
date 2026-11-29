@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -143,6 +144,7 @@ class ChatActivity : Activity() {
     private fun restart() {
         finished = false
         msgs.removeAllViews()
+        addWelcome()
         translationViews.clear()
         startTurn(0)
     }
@@ -266,37 +268,16 @@ class ChatActivity : Activity() {
             background = Ui.bg()
         }
 
-        // Üst bar: geri, avatar, ad, durum, çeviri ve yavaş düğmeleri
+        // Üst bar: ← | ad + durum | TR 🐢 ✕
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(10), d(14), d(14), d(12))
-            background = Ui.glass(this@ChatActivity, 0, "#1AFFFFFF", "#00FFFFFF")
+            setPadding(d(14), d(14), d(14), d(8))
         }
-        header.addView(Ui.text(this, "‹", 34f, bold = true).apply {
-            setPadding(d(8), 0, d(10), 0)
-            isClickable = true
-            setOnClickListener { finish() }
-        })
-        val avFrame = FrameLayout(this)
-        ring = View(this).apply { background = Ui.circle(this@ChatActivity, "#00000000", Ui.LIGHT_GREEN); alpha = 0.35f }
-        avFrame.addView(ring, FrameLayout.LayoutParams(d(62), d(62)))
-        val iv = ImageView(this).apply {
-            setImageResource(if (female) R.drawable.avatar_kadin else R.drawable.avatar_erkek)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            Ui.clipCircle(this)
-            isClickable = true
-            setOnClickListener {
-                if (turnIndex < scenario.turns.size) speak(textOf(scenario.turns[turnIndex]))
-            }
-        }
-        avFrame.addView(iv, FrameLayout.LayoutParams(d(52), d(52), Gravity.CENTER))
-        header.addView(avFrame, LinearLayout.LayoutParams(d(62), d(62)))
-
-        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), 0, d(6), 0) }
-        titles.addView(Ui.text(this, nameShown, 18f, bold = true))
-        titles.addView(Ui.text(this, scenario.title, 13f, "#CCFFFFFF"))
-        status = Ui.text(this, "", 12f, Ui.LIGHT_GREEN)
+        header.addView(Ui.iconCircle(this, R.drawable.ic_back, 42) { finish() }, LinearLayout.LayoutParams(d(42), d(42)))
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        titles.addView(Ui.text(this, scenario.title, 20f, bold = true).apply { gravity = Gravity.CENTER })
+        status = Ui.text(this, "", 12f, Ui.ACCENT).apply { gravity = Gravity.CENTER }
         titles.addView(status)
         header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -304,26 +285,29 @@ class ChatActivity : Activity() {
             val v = !Prefs.showTranslation(this); Prefs.setShowTranslation(this, v)
             Ui.stylePill(this, trToggle, v)
             translationViews.forEach { it.visibility = if (v) View.VISIBLE else View.GONE }
-        }
+        }.apply { setPadding(d(10), d(6), d(10), d(6)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
         slowToggle = Ui.pill(this, "🐢", Prefs.slowSpeech(this)) {
             val v = !Prefs.slowSpeech(this); Prefs.setSlowSpeech(this, v)
             Ui.stylePill(this, slowToggle, v)
             Toast.makeText(this, if (v) "Yavaş konuşma açık" else "Normal hız", Toast.LENGTH_SHORT).show()
-        }
+        }.apply { setPadding(d(10), d(6), d(10), d(6)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
         header.addView(trToggle)
         header.addView(slowToggle, LinearLayout.LayoutParams(-2, -2).apply { marginStart = d(6) })
+        header.addView(Ui.iconCircle(this, R.drawable.ic_close, 42) { finish() },
+            LinearLayout.LayoutParams(d(42), d(42)).apply { marginStart = d(8) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
 
         // Mesajlar
         msgs = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(d(14), d(12), d(14), d(12))
+            setPadding(d(18), d(6), d(18), d(16))
         }
-        scroll = ScrollView(this).apply { addView(msgs); isFillViewport = true }
+        scroll = ScrollView(this).apply { addView(msgs); isFillViewport = true; isVerticalScrollBarEnabled = false }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        addWelcome()
 
         // İpuçları (örnek cevaplar)
-        hintBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(d(10), d(6), d(10), d(6)) }
+        hintBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(d(14), d(6), d(14), d(6)) }
         hintScroll = HorizontalScrollView(this).apply {
             addView(hintBox)
             isHorizontalScrollBarEnabled = false
@@ -331,29 +315,30 @@ class ChatActivity : Activity() {
         }
         root.addView(hintScroll, LinearLayout.LayoutParams(-1, -2))
 
-        // Alt bar: ipucu, yazı alanı, gönder, mikrofon
+        // Alt bar: 💡 | [yazı alanı  ↑] | 🎙
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(10), d(8), d(10), d(14))
+            setPadding(d(14), d(8), d(14), d(16))
         }
-        val hintBtn = Ui.text(this, "💡", 22f).apply {
-            gravity = Gravity.CENTER
-            background = Ui.glass(this@ChatActivity, 24, "#1AFFFFFF", "#4DFFFFFF")
-            isClickable = true
-            setOnClickListener {
-                hintScroll.visibility = if (hintScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            }
-        }
-        bar.addView(hintBtn, LinearLayout.LayoutParams(d(48), d(48)))
+        bar.addView(Ui.iconCircle(this, R.drawable.ic_bulb, 46) {
+            hintScroll.visibility = if (hintScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }, LinearLayout.LayoutParams(d(46), d(46)))
 
+        val pillBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(18), d(4), d(5), d(4))
+            background = Ui.glass(this@ChatActivity, 30, "#F2FFFFFF", "#FFFFFFFF")
+            elevation = d(3).toFloat()
+        }
         input = EditText(this).apply {
-            hint = if (arabic) "Arapça yaz ya da mikrofona bas" else "Type in English or tap the mic"
-            setHintTextColor(Color.parseColor("#99FFFFFF"))
-            setTextColor(Color.WHITE)
+            hint = if (arabic) "Arapça yaz…" else "Type in English…"
+            setHintTextColor(Color.parseColor("#A3A5B8"))
+            setTextColor(Color.parseColor(Ui.TEXT))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            background = Ui.glass(this@ChatActivity, 24, "#1AFFFFFF", "#80FFFFFF")
-            setPadding(d(16), d(10), d(16), d(10))
+            background = null
+            setPadding(0, d(10), d(8), d(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
             maxLines = 3
@@ -361,15 +346,48 @@ class ChatActivity : Activity() {
                 if (actionId == EditorInfo.IME_ACTION_SEND) { submit(text.toString()); true } else false
             }
         }
-        bar.addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = d(8); marginEnd = d(8) })
+        pillBox.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        pillBox.addView(Ui.iconCircle(this, R.drawable.ic_arrow_up, 44) { submit(input.text.toString()) },
+            LinearLayout.LayoutParams(d(44), d(44)))
+        bar.addView(pillBox, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = d(10); marginEnd = d(10) })
 
-        val send = iconButton(R.drawable.ic_send, Ui.glass(this, 26, "#26FFFFFF", "#80FFFFFF")) { submit(input.text.toString()) }
-        bar.addView(send, LinearLayout.LayoutParams(d(48), d(48)).apply { marginEnd = d(8) })
         micBtn = iconButton(R.drawable.ic_mic, Ui.greenGradient(this, 26)) { toggleMic() }
-        bar.addView(micBtn, LinearLayout.LayoutParams(d(52), d(52)))
+        micBtn.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#6F8BFF"), Color.parseColor("#7466FF"))).apply { shape = GradientDrawable.OVAL }
+        micBtn.elevation = d(6).toFloat()
+        bar.addView(micBtn, LinearLayout.LayoutParams(d(54), d(54)))
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
+    }
+
+    /** Üstteki karşılama: büyük avatar + "Merhaba! Ben ..." */
+    private fun addWelcome() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, d(10), 0, d(10))
+        }
+        val avFrame = FrameLayout(this)
+        ring = View(this).apply { background = Ui.circle(this@ChatActivity, "#00000000", Ui.ACCENT); alpha = 0.35f }
+        avFrame.addView(ring, FrameLayout.LayoutParams(d(112), d(112)))
+        val iv = ImageView(this).apply {
+            setImageResource(if (female) R.drawable.avatar_kadin else R.drawable.avatar_erkek)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            Ui.clipCircle(this)
+            elevation = d(3).toFloat()
+            isClickable = true
+            setOnClickListener {
+                if (turnIndex < scenario.turns.size) speak(textOf(scenario.turns[turnIndex]))
+            }
+        }
+        avFrame.addView(iv, FrameLayout.LayoutParams(d(98), d(98), Gravity.CENTER))
+        box.addView(avFrame, LinearLayout.LayoutParams(d(112), d(112)))
+        val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), 0, 0, 0) }
+        t.addView(Ui.text(this, "Merhaba! Ben $nameShown.", 22f, Ui.SUB))
+        t.addView(Ui.text(this, "Hadi konuşalım", 26f, bold = true))
+        box.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        msgs.addView(box, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun iconButton(icon: Int, bg: android.graphics.drawable.Drawable, onClick: () -> Unit) =
@@ -387,7 +405,8 @@ class ChatActivity : Activity() {
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(d(14), d(8), d(14), d(8))
-                background = Ui.glass(this@ChatActivity, 16, "#26FFFFFF", "#80FFFFFF")
+                background = Ui.glass(this@ChatActivity, 18, "#F2FFFFFF", "#FFFFFFFF")
+                elevation = d(2).toFloat()
                 isClickable = true
                 setOnClickListener {
                     input.setText(rep.text)
@@ -404,29 +423,36 @@ class ChatActivity : Activity() {
     }
 
     private fun addPartner(text: String, tr: String) {
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(ImageView(this).apply {
+            setImageResource(if (female) R.drawable.avatar_kadin else R.drawable.avatar_erkek)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            Ui.clipCircle(this)
+        }, LinearLayout.LayoutParams(d(40), d(40)))
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(d(16), d(12), d(16), d(12))
-            background = Ui.glass(this@ChatActivity, 18, "#26FFFFFF", "#59FFFFFF")
+            setPadding(d(18), d(14), d(18), d(14))
             isClickable = true
             setOnClickListener { speak(text) }
         }
-        val main = Ui.text(this, text, if (arabic) 23f else 17f).apply {
+        Ui.card(this, bubble, 24)
+        val main = Ui.text(this, text, if (arabic) 24f else 18f, bold = true).apply {
             textDirection = if (arabic) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setLineSpacing(d(4).toFloat(), 1f)
         }
-        Ui.shadow(main)
         bubble.addView(main)
-        val trv = Ui.text(this, tr, 13f, "#CCFFFFFF").apply {
-            setTypeface(typeface, Typeface.ITALIC)
+        val trv = Ui.text(this, tr, 14f, Ui.SUB).apply {
             visibility = if (Prefs.showTranslation(this@ChatActivity)) View.VISIBLE else View.GONE
         }
         translationViews.add(trv)
-        bubble.addView(trv, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(4) })
-        bubble.addView(Ui.text(this, "🔊 tekrar dinlemek için dokun", 11f, "#80FFFFFF"),
-            LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(4) })
-        msgs.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = d(10); marginEnd = d(48); gravity = Gravity.START
+        bubble.addView(trv, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(6) })
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        actions.addView(Ui.icon(this, R.drawable.ic_speaker_dark, "#A3A5B8"), LinearLayout.LayoutParams(d(16), d(16)))
+        actions.addView(Ui.text(this, "tekrar dinle", 12f, "#A3A5B8"), LinearLayout.LayoutParams(-2, -2).apply { marginStart = d(6) })
+        bubble.addView(actions, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(8) })
+        wrap.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply { topMargin = d(8) })
+        msgs.addView(wrap, LinearLayout.LayoutParams(-2, -2).apply {
+            topMargin = d(14); marginEnd = d(36); gravity = Gravity.START
         })
         scrollDown()
     }
@@ -434,15 +460,20 @@ class ChatActivity : Activity() {
     private fun addUser(text: String, ok: Boolean) {
         val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(d(16), d(10), d(16), d(10))
-            background = if (ok) Ui.greenGradient(this@ChatActivity, 18)
-            else Ui.glass(this@ChatActivity, 18, "#40E0A04F", "#99F2C46B")
+            setPadding(d(18), d(12), d(18), d(12))
+            background = if (ok) Ui.primaryGradient(this@ChatActivity, 22)
+            else Ui.glass(this@ChatActivity, 22, "#FFFFF1E6", "#FFF6D2B5")
+            elevation = d(2).toFloat()
         }
-        bubble.addView(Ui.text(this, text, if (arabic) 20f else 16f, bold = true).apply {
+        bubble.addView(TextView(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (arabic) 21f else 17f)
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            setTextColor(if (ok) Color.WHITE else Color.parseColor("#8A4B12"))
             textDirection = if (arabic) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         })
         msgs.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = d(10); marginStart = d(48); gravity = Gravity.END
+            topMargin = d(12); marginStart = d(56); gravity = Gravity.END
         })
         scrollDown()
     }
@@ -453,7 +484,7 @@ class ChatActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(d(14), d(8), d(14), d(8))
         }
-        box.addView(Ui.text(this, text, 14f, "#E6FFFFFF").apply { gravity = Gravity.CENTER })
+        box.addView(Ui.text(this, text, 14f, Ui.SUB).apply { gravity = Gravity.CENTER })
         msgs.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6) })
         scrollDown()
         return box

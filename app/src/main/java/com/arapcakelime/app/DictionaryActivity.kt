@@ -325,10 +325,9 @@ class DictionaryActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(d(10), d(16), d(16), d(6))
         }
-        header.addView(Ui.text(this, "‹", 34f, bold = true).apply {
-            setPadding(d(8), 0, d(12), 0); isClickable = true; setOnClickListener { finish() }
-        })
-        header.addView(Ui.text(this, "📖 Sözlük", 24f, bold = true).also { Ui.shadow(it) })
+        header.addView(Ui.iconCircle(this, R.drawable.ic_back, 42) { finish() },
+            LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(14) })
+        header.addView(Ui.text(this, "Sözlük", 28f, bold = true))
         root.addView(header)
 
         // Yön seçimi (2 x 2)
@@ -355,10 +354,11 @@ class DictionaryActivity : Activity() {
             setPadding(d(16), d(10), d(16), d(6))
         }
         input = EditText(this).apply {
-            setHintTextColor(Color.parseColor("#99FFFFFF"))
-            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#A3A5B8"))
+            setTextColor(Color.parseColor(Ui.TEXT))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            background = Ui.glass(this@DictionaryActivity, 24, "#1AFFFFFF", "#80FFFFFF")
+            background = Ui.glass(this@DictionaryActivity, 24, "#F2FFFFFF", "#FFFFFFFF")
+            elevation = d(2).toFloat()
             setPadding(d(18), d(12), d(18), d(12))
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -412,13 +412,13 @@ class DictionaryActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(d(16), d(12), d(12), d(12))
-            background = Ui.glass(this@DictionaryActivity, 16)
         }
+        Ui.card(this, row, 20)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(Ui.text(this, w.kelime, if (w.arapcaMi) 26f else 20f, bold = true).apply {
             textDirection = if (w.arapcaMi) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         })
-        col.addView(Ui.text(this, "Okunuşu: ${w.okunus}", 13f, "#8FE3C1").apply { setTypeface(typeface, Typeface.ITALIC) })
+        col.addView(Ui.text(this, "Okunuşu: ${w.okunus}", 13f, Ui.ACCENT).apply { setTypeface(typeface, Typeface.ITALIC) })
         col.addView(Ui.text(this, w.turkce, 16f, "#F2FFFFFF"))
         row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(speakerPill { say(w.kelime, if (w.arapcaMi) "ar" else "en") }, LinearLayout.LayoutParams(d(44), d(44)))
@@ -432,8 +432,8 @@ class DictionaryActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(d(16), d(14), d(12), d(14))
-            background = Ui.glass(this@DictionaryActivity, 16, "#26FFFFFF", "#66FFFFFF")
         }
+        Ui.card(this, box, 20)
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(Ui.text(this, out, if (dir.dst == "ar") 26f else 21f, bold = true).apply {
             textDirection = if (dir.dst == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR

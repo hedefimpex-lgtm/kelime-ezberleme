@@ -47,7 +47,11 @@ class PracticeActivity : Activity() {
             lp.topMargin = d(top); col.addView(v, lp)
         }
 
-        add(Ui.text(this, "Konuşma pratiği", 28f, bold = true).also { Ui.shadow(it) }, 0)
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(Ui.iconCircle(this, R.drawable.ic_back, 42) { finish() },
+            LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(14) })
+        head.addView(Ui.text(this, "Konuşma pratiği", 28f, bold = true))
+        add(head, 0)
         add(Ui.text(this, "Partnerinle sesli ya da yazılı konuş. Sesler telefonun içinde üretilir, internet gerekmez.", 15f, "#D9FFFFFF"), 6)
 
         add(Ui.text(this, "Dil", 18f, bold = true), 26)
@@ -92,7 +96,8 @@ class PracticeActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(d(18), d(16), d(18), d(16))
-                background = Ui.glass(this@PracticeActivity, 16)
+                background = Ui.glass(this@PracticeActivity, 20, "#F2FFFFFF", "#FFFFFFFF")
+                elevation = d(2).toFloat()
                 isClickable = true
                 setOnClickListener {
                     startActivity(Intent(this@PracticeActivity, ChatActivity::class.java)
@@ -114,8 +119,9 @@ class PracticeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(d(10), d(16), d(10), d(14))
-            background = if (selected) Ui.glass(this@PracticeActivity, 20, "#2EFFFFFF", Ui.LIGHT_GREEN)
-            else Ui.glass(this@PracticeActivity, 20, "#14FFFFFF", "#40FFFFFF")
+            background = if (selected) Ui.glass(this@PracticeActivity, 24, "#F2FFFFFF", Ui.ACCENT)
+            else Ui.glass(this@PracticeActivity, 24, "#F2FFFFFF", "#FFFFFFFF")
+            elevation = Ui.dp(this@PracticeActivity, if (selected) 4 else 2).toFloat()
             isClickable = true
             setOnClickListener { Prefs.setPracticeFemale(this@PracticeActivity, female); render() }
         }

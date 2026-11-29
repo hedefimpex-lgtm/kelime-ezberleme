@@ -2,6 +2,9 @@ package com.arapcakelime.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /**
  * Ayarlar ve kelime sırası. Seçilen havuzdaki (Arapça / İngilizce / ikisi) kelimelerin
@@ -28,6 +31,41 @@ object Prefs {
 
     fun setMode(c: Context, value: String) {
         sp(c).edit().putString("mod", value).apply()
+    }
+
+    // ---------- Ana sayfa: ad, günlük hedef, seri ----------
+    fun userName(c: Context): String = sp(c).getString("ad", "") ?: ""
+    fun setUserName(c: Context, v: String) { sp(c).edit().putString("ad", v.trim()).apply() }
+    fun dailyGoal(c: Context): Int = sp(c).getInt("hedef", 20)
+    fun setDailyGoal(c: Context, v: Int) { sp(c).edit().putInt("hedef", v).apply() }
+
+    private fun dayKey(offset: Int = 0): String {
+        val cal = Calendar.getInstance(); cal.add(Calendar.DAY_OF_YEAR, offset)
+        return SimpleDateFormat("yyyyMMdd", Locale.US).format(cal.time)
+    }
+
+    /** Bugün gösterilen kelime sayısı. */
+    fun todayCount(c: Context): Int =
+        if (sp(c).getString("son_gun", "") == dayKey()) sp(c).getInt("bugun", 0) else 0
+
+    /** Art arda kelime görülen gün sayısı. */
+    fun streak(c: Context): Int {
+        val last = sp(c).getString("son_gun", "")
+        return if (last == dayKey() || last == dayKey(-1)) sp(c).getInt("seri", 0) else 0
+    }
+
+    /** Bir kelime gösterildiğinde bugünü ve seriyi günceller. */
+    fun recordShown(c: Context) {
+        val p = sp(c)
+        val today = dayKey()
+        val last = p.getString("son_gun", "")
+        val e = p.edit()
+        when (last) {
+            today -> e.putInt("bugun", p.getInt("bugun", 0) + 1)
+            dayKey(-1) -> e.putInt("seri", p.getInt("seri", 0) + 1).putInt("bugun", 1)
+            else -> e.putInt("seri", 1).putInt("bugun", 1)
+        }
+        e.putString("son_gun", today).apply()
     }
 
     // ---------- Pratik ayarları ----------
@@ -88,6 +126,7 @@ object Prefs {
             .putInt("konum", pos + 1)
             .putInt("gosterilen", p.getInt("gosterilen", 0) + 1)
             .apply()
+        recordShown(c)
         return index
     }
 }

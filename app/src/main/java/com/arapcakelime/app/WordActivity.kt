@@ -71,7 +71,7 @@ class WordActivity : Activity() {
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
-    private fun shadow(tv: TextView) = tv.setShadowLayer(10f, 0f, 2f, Color.parseColor("#59000000"))
+    private fun shadow(tv: TextView) = tv.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
 
     private fun buildUi() {
         // Pencere: arkada kendi ekranın görünür, Android 12+ bulanıklaşır
@@ -80,7 +80,7 @@ class WordActivity : Activity() {
             window.attributes = window.attributes.apply { blurBehindRadius = 50.dp() }
         }
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#4D000000"))
+            setBackgroundColor(Color.parseColor("#4D1C1C28"))
             // Kartın dışına dokununca kapat
             setOnClickListener { finish() }
         }
@@ -89,10 +89,10 @@ class WordActivity : Activity() {
         val card = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.parseColor("#A6355846"), Color.parseColor("#A61A2C23"))
+                intArrayOf(Color.parseColor("#F2FFFFFF"), Color.parseColor("#E6F1EFFD"))
             ).apply {
                 cornerRadius = 30.dp().toFloat()
-                setStroke(3, Color.parseColor("#80FFFFFF"))
+                setStroke(3, Color.parseColor("#FFFFFFFF"))
             }
             clipToOutline = true
             elevation = 16.dp().toFloat()
@@ -107,7 +107,7 @@ class WordActivity : Activity() {
 
         // Başlık: kelimenin kendisi
         tvAr = TextView(this).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#1C1C28"))
             gravity = Gravity.CENTER
             maxLines = 1
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -117,7 +117,7 @@ class WordActivity : Activity() {
 
         // Alt başlık: dil ve sıra
         tvNo = TextView(this).apply {
-            setTextColor(Color.parseColor("#F2FFFFFF"))
+            setTextColor(Color.parseColor("#7B7D92"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             gravity = Gravity.CENTER
         }
@@ -144,7 +144,7 @@ class WordActivity : Activity() {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#A6DE7E"), Color.parseColor("#5DBB63"), Color.parseColor("#2F9254"))
+                intArrayOf(Color.parseColor("#5B8CFF"), Color.parseColor("#7466FF"), Color.parseColor("#9A6BF0"))
             ).apply { cornerRadius = 16.dp().toFloat() }
             elevation = 4.dp().toFloat()
             isClickable = true
@@ -158,10 +158,10 @@ class WordActivity : Activity() {
             val s = "Başka bir kelime?  Sonraki"
             val start = s.indexOf("Sonraki")
             text = SpannableString(s).apply {
-                setSpan(ForegroundColorSpan(Color.parseColor("#8BE07A")), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(Color.parseColor("#6C63FF")), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 setSpan(StyleSpan(Typeface.BOLD), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#7B7D92"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             setPadding(0, 12.dp(), 0, 12.dp())
@@ -188,21 +188,21 @@ class WordActivity : Activity() {
             minimumHeight = 64.dp()
             background = GradientDrawable().apply {
                 cornerRadius = 16.dp().toFloat()
-                setColor(Color.parseColor("#1AFFFFFF"))
-                setStroke(2, Color.parseColor("#B3FFFFFF"))
+                setColor(Color.parseColor("#B3FFFFFF"))
+                setStroke(2, Color.parseColor("#E6E3F6"))
             }
         }
-        val iv = ImageView(this).apply { setImageResource(icon); alpha = 0.95f }
+        val iv = ImageView(this).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#6C63FF")) }
         box.addView(iv, LinearLayout.LayoutParams(22.dp(), 22.dp()))
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val lb = TextView(this).apply {
             text = label
-            setTextColor(Color.parseColor("#CCFFFFFF"))
+            setTextColor(Color.parseColor("#7B7D92"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         }
         value.apply {
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#1C1C28"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
             if (bold) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         }
