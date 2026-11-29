@@ -3,6 +3,8 @@ name: APK Derle
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '.github/workflows/ses-ornekleri.yml'
   workflow_dispatch:
 
 permissions:

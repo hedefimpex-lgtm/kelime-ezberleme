@@ -1,0 +1,59 @@
+name: Ses örnekleri
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ornek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Modelleri indir ve örnek üret
+        run: |
+          set -e
+          pip install -q "sherpa-onnx==1.12.26" numpy
+          cd /tmp
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+          for m in kokoro-int8-en-v0_19 vits-piper-en_US-lessac-high vits-piper-en_US-ryan-high; do
+            curl -fL --retry 3 -o $m.tar.bz2 $base/$m.tar.bz2 && tar xjf $m.tar.bz2 || echo "INDIRILEMEDI $m"
+          done
+          ls -la /tmp
+          cat > gen.py <<'PY'
+          import sherpa_onnx, wave, numpy as np, os, glob
+          TXT = "Hi! I'm glad to meet you. Where are you from? I hope you enjoy learning English with me."
+          os.makedirs("out", exist_ok=True)
+          def save(name, a):
+              s = (np.clip(np.array(a.samples), -1, 1) * 32767).astype("<i2")
+              with wave.open(f"out/{name}.wav", "wb") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(a.sample_rate); w.writeframes(s.tobytes())
+              print(name, len(s) / a.sample_rate)
+          k = "/tmp/kokoro-int8-en-v0_19"
+          if os.path.isdir(k):
+              onnx = sorted(glob.glob(k + "/*.onnx"))[0]
+              cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+                  kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=onnx, voices=k + "/voices.bin",
+                      tokens=k + "/tokens.txt", data_dir=k + "/espeak-ng-data"), num_threads=2))
+              tts = sherpa_onnx.OfflineTts(cfg)
+              for sid, nm in [(1, "Kokoro_kadin_Bella"), (3, "Kokoro_kadin_Sarah"), (5, "Kokoro_erkek_Adam"), (6, "Kokoro_erkek_Michael")]:
+                  save(nm, tts.generate(TXT, sid=sid, speed=0.95))
+          for m, nm in [("lessac-high", "Piper_high_kadin_Lessac"), ("ryan-high", "Piper_high_erkek_Ryan")]:
+              d = f"/tmp/vits-piper-en_US-{m}"
+              if not os.path.isdir(d): continue
+              cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+                  vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=glob.glob(d + "/*.onnx")[0], lexicon="",
+                      tokens=d + "/tokens.txt", data_dir=d + "/espeak-ng-data"), num_threads=2))
+              save(nm, sherpa_onnx.OfflineTts(cfg).generate(TXT, sid=0, speed=0.9))
+          PY
+          python gen.py
+          du -sh /tmp/kokoro-int8-en-v0_19 /tmp/vits-piper-en_US-*-high 2>/dev/null || true
+      - name: Örnekleri dala yaz
+        run: |
+          cd /tmp/out && ls -la
+          git init -q -b ornekler && git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Ses örnekleri"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ornekler
